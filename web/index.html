@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Dungeon Master - VTT</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #1a1a2e;
+            color: #e0d6c8;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        h1, h2, h3 { font-family: 'Cinzel', serif; }
+
+        /* Toolbar */
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: #16213e;
+            padding: 8px 16px;
+            border-bottom: 2px solid #0f3460;
+            flex-wrap: wrap;
+        }
+        .toolbar h1 {
+            font-size: 1.2rem;
+            color: #e94560;
+            margin-right: auto;
+        }
+        .btn {
+            padding: 6px 14px;
+            background: #0f3460;
+            color: #e0d6c8;
+            border: 1px solid #533483;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-family: 'Inter', sans-serif;
+            transition: background 0.2s;
+        }
+        .btn:hover { background: #533483; }
+        .btn.danger { background: #e94560; border-color: #e94560; }
+        .btn.danger:hover { background: #c73e54; }
+
+        .dice-group {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+        .dice-group input {
+            width: 80px;
+            padding: 5px 8px;
+            background: #1a1a2e;
+            border: 1px solid #533483;
+            border-radius: 4px;
+            color: #e0d6c8;
+            font-size: 0.85rem;
+        }
+
+        /* Main layout */
+        .main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Initiative sidebar */
+        #sidebar {
+            width: 220px;
+            background: #16213e;
+            border-right: 2px solid #0f3460;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        #sidebar h2 {
+            font-size: 0.95rem;
+            padding: 10px 12px;
+            background: #0f3460;
+            color: #e94560;
+        }
+        .initiative-list { flex: 1; padding: 8px; }
+        .initiative-entry {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 10px;
+            margin-bottom: 4px;
+            background: #1a1a2e;
+            border-radius: 4px;
+            border-left: 3px solid #533483;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+        .initiative-entry.active {
+            border-left-color: #e94560;
+            background: #2a1a3e;
+            font-weight: 600;
+        }
+        .initiative-entry .hp-bar {
+            width: 60px;
+            height: 6px;
+            background: #333;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .initiative-entry .hp-fill {
+            height: 100%;
+            background: #4caf50;
+            transition: width 0.3s;
+        }
+        .initiative-entry .hp-fill.low { background: #e94560; }
+        .initiative-entry .hp-fill.mid { background: #ff9800; }
+
+        /* Canvas area */
+        #canvas-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #0d1117;
+            overflow: auto;
+            padding: 10px;
+        }
+        #vtt-canvas {
+            border: 2px solid #0f3460;
+            border-radius: 4px;
+            cursor: crosshair;
+        }
+
+        /* Combat log */
+        #rightpanel {
+            width: 280px;
+            background: #16213e;
+            border-left: 2px solid #0f3460;
+            display: flex;
+            flex-direction: column;
+        }
+        #rightpanel h2 {
+            font-size: 0.95rem;
+            padding: 10px 12px;
+            background: #0f3460;
+            color: #e94560;
+        }
+        .combat-log {
+            flex: 1;
+            padding: 8px;
+            overflow-y: auto;
+            font-size: 0.8rem;
+            line-height: 1.5;
+        }
+        .log-entry {
+            padding: 4px 0;
+            border-bottom: 1px solid #0f346044;
+        }
+        .log-entry.combat { color: #e94560; }
+        .log-entry.dice { color: #4fc3f7; }
+        .log-entry.move { color: #81c784; }
+        .log-entry.system { color: #9e9e9e; font-style: italic; }
+
+        /* Token spawn form (modal) */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        .modal.show { display: flex; }
+        .modal-content {
+            background: #16213e;
+            padding: 20px;
+            border-radius: 8px;
+            border: 2px solid #533483;
+            min-width: 300px;
+        }
+        .modal-content h3 { margin-bottom: 12px; color: #e94560; }
+        .form-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            align-items: center;
+        }
+        .form-row label { font-size: 0.85rem; }
+        .form-row input, .form-row select {
+            padding: 5px 8px;
+            background: #1a1a2e;
+            border: 1px solid #533483;
+            border-radius: 4px;
+            color: #e0d6c8;
+            width: 140px;
+        }
+        .modal-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+            margin-top: 16px;
+        }
+
+        /* Toast notifications */
+        #toast-container {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 200;
+        }
+        .toast {
+            background: #16213e;
+            border: 1px solid #533483;
+            padding: 8px 16px;
+            border-radius: 4px;
+            margin-top: 8px;
+            font-size: 0.85rem;
+            animation: fadeIn 0.3s, fadeOut 0.3s 2.7s;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; } }
+        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+
+        /* Token info panel */
+        #token-info {
+            padding: 8px 12px;
+            background: #0f3460;
+            font-size: 0.8rem;
+            display: none;
+        }
+        #token-info.show { display: block; }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <h1>⚔️ AI Dungeon Master</h1>
+        <div class="dice-group">
+            <input type="text" id="dice-expr" placeholder="2d6+3" value="1d20">
+            <button class="btn" onclick="ui.rollDice()">🎲 Roll</button>
+        </div>
+        <button class="btn" onclick="ui.showSpawnModal()">➕ Spawn</button>
+        <button class="btn" onclick="ui.startCombat()">⚔️ Combat</button>
+        <button class="btn" onclick="ui.endTurn()">⏭️ End Turn</button>
+        <button class="btn danger" onclick="ui.removeSelected()">🗑️ Remove</button>
+    </div>
+    <div class="main">
+        <div id="sidebar">
+            <h2>Initiative</h2>
+            <div class="initiative-list" id="initiative-list">
+                <div class="log-entry system">No combat active</div>
+            </div>
+            <div id="token-info"></div>
+        </div>
+        <div id="canvas-container">
+            <canvas id="vtt-canvas" width="800" height="800"></canvas>
+        </div>
+        <div id="rightpanel">
+            <h2>Combat Log</h2>
+            <div class="combat-log" id="combat-log">
+                <div class="log-entry system">VTT initialized. Ready for adventure!</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Spawn Token Modal -->
+    <div class="modal" id="spawn-modal">
+        <div class="modal-content">
+            <h3>Spawn Token</h3>
+            <div class="form-row">
+                <label>Name:</label>
+                <input type="text" id="spawn-name" placeholder="Goblin">
+            </div>
+            <div class="form-row">
+                <label>Type:</label>
+                <select id="spawn-type">
+                    <option value="player">Player</option>
+                    <option value="monster">Monster</option>
+                    <option value="npc">NPC</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label>X:</label>
+                <input type="number" id="spawn-x" value="0" min="0" max="19">
+            </div>
+            <div class="form-row">
+                <label>Y:</label>
+                <input type="number" id="spawn-y" value="0" min="0" max="19">
+            </div>
+            <div class="form-row">
+                <label>HP:</label>
+                <input type="number" id="spawn-hp" value="10" min="1">
+            </div>
+            <div class="modal-actions">
+                <button class="btn" onclick="ui.hideSpawnModal()">Cancel</button>
+                <button class="btn" onclick="ui.spawnToken()">Spawn</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script src="renderer.js"></script>
+    <script src="ui.js"></script>
+</body>
+</html>
