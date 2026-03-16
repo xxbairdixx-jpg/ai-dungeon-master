@@ -156,12 +156,13 @@ def end_turn(engine):
     next_idx = (current_idx + 1) % len(engine.state.initiative)
     engine.state.turn = engine.state.initiative[next_idx]
 
+    prev = engine.state.initiative[current_idx] if current_idx >= 0 else None
     engine.emit("turn_ended", {
-        "previous_turn": engine.state.initiative[current_idx] if current_idx >= 0 else None,
+        "previous_turn": prev,
         "current_turn": engine.state.turn
     })
 
-    return {"success": True, "current_turn": engine.state.turn}
+    return {"success": True, "previous_turn": prev, "current_turn": engine.state.turn}
 
 
 def get_game_state(engine):
